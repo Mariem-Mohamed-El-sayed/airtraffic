@@ -1,9 +1,7 @@
 #ifndef LINKEDLIST_H
 #define LINKEDLIST_H
 
-#include <cstddef>
 #include <iostream>
-#include <iterator>
 #include <stdexcept>
 
 using namespace std;
@@ -26,14 +24,13 @@ public:
 
 template <typename T>
 class ListIterator {
-public:
-    using iterator_category = forward_iterator_tag;
-    using value_type = T;
-    using difference_type = ptrdiff_t;
-    using pointer = T*;
-    using reference = T&;
+private:
+    Node<T>* current;
 
-    explicit ListIterator(Node<T>* p = nullptr) : current(p) {}
+public:
+    ListIterator(Node<T>* p) {
+        current = p;
+    }
 
     ListIterator& operator++() {
         if (current != nullptr) {
@@ -42,48 +39,24 @@ public:
         return *this;
     }
 
-    ListIterator operator++(int) {
-        ListIterator temp = *this;
-        ++(*this);
-        return temp;
-    }
-
     T& operator*() const {
-        if (current == nullptr) {
-            throw runtime_error("Dereferencing end iterator");
-        }
         return current->element;
-    }
-
-    T* operator->() const {
-        if (current == nullptr) {
-            throw runtime_error("Dereferencing end iterator");
-        }
-        return &(current->element);
-    }
-
-    bool operator==(const ListIterator& other) const {
-        return current == other.current;
     }
 
     bool operator!=(const ListIterator& other) const {
         return current != other.current;
     }
-
-private:
-    Node<T>* current;
 };
 
 template <typename T>
 class ConstListIterator {
-public:
-    using iterator_category = forward_iterator_tag;
-    using value_type = T;
-    using difference_type = ptrdiff_t;
-    using pointer = const T*;
-    using reference = const T&;
+private:
+    const Node<T>* current;
 
-    explicit ConstListIterator(const Node<T>* p = nullptr) : current(p) {}
+public:
+    ConstListIterator(const Node<T>* p) {
+        current = p;
+    }
 
     ConstListIterator& operator++() {
         if (current != nullptr) {
@@ -92,36 +65,13 @@ public:
         return *this;
     }
 
-    ConstListIterator operator++(int) {
-        ConstListIterator temp = *this;
-        ++(*this);
-        return temp;
-    }
-
     const T& operator*() const {
-        if (current == nullptr) {
-            throw runtime_error("Dereferencing end iterator");
-        }
         return current->element;
-    }
-
-    const T* operator->() const {
-        if (current == nullptr) {
-            throw runtime_error("Dereferencing end iterator");
-        }
-        return &(current->element);
-    }
-
-    bool operator==(const ConstListIterator& other) const {
-        return current == other.current;
     }
 
     bool operator!=(const ConstListIterator& other) const {
         return current != other.current;
     }
-
-private:
-    const Node<T>* current;
 };
 
 template <typename T>
@@ -130,28 +80,6 @@ private:
     Node<T>* head;
     Node<T>* tail;
     int size;
-
-    Node<T>* getNodeAt(int index) const {
-        if (index < 0 || index >= size) {
-            throw runtime_error("Index out of range");
-        }
-        if (index == size - 1) {
-            return tail;
-        }
-        Node<T>* current = head;
-        for (int i = 0; i < index; i++) {
-            current = current->next;
-        }
-        return current;
-    }
-
-    void copyFrom(const LinkedList<T>& other) {
-        Node<T>* current = other.head;
-        while (current != nullptr) {
-            addLast(current->element);
-            current = current->next;
-        }
-    }
 
 public:
     // Constructor
@@ -166,17 +94,11 @@ public:
         head = nullptr;
         tail = nullptr;
         size = 0;
-        copyFrom(other);
-    }
-
-    // Move constructor
-    LinkedList(LinkedList<T>&& other) noexcept {
-        head = other.head;
-        tail = other.tail;
-        size = other.size;
-        other.head = nullptr;
-        other.tail = nullptr;
-        other.size = 0;
+        Node<T>* current = other.head;
+        while (current != nullptr) {
+            addLast(current->element);
+            current = current->next;
+        }
     }
 
     // Destructor
@@ -188,29 +110,19 @@ public:
     LinkedList<T>& operator=(const LinkedList<T>& other) {
         if (this != &other) {
             clear();
-            copyFrom(other);
+            Node<T>* current = other.head;
+            while (current != nullptr) {
+                addLast(current->element);
+                current = current->next;
+            }
         }
         return *this;
     }
 
-    // Move assignment operator
-    LinkedList<T>& operator=(LinkedList<T>&& other) noexcept {
-        if (this != &other) {
-            clear();
-            head = other.head;
-            tail = other.tail;
-            size = other.size;
-            other.head = nullptr;
-            other.tail = nullptr;
-            other.size = 0;
-        }
-        return *this;
-    }
-
+    // Insert at front - O(1)
     void addFirst(const T& new_data) {
         Node<T>* newNode = new Node<T>(new_data);
         if (head == nullptr) {
-            newNode->next = nullptr;
             head = newNode;
             tail = newNode;
         }
@@ -221,10 +133,7 @@ public:
         size++;
     }
 
-    void insertFirst(const T& new_data) {
-        addFirst(new_data);
-    }
-
+    // Insert at end (append) - O(1)
     void addLast(const T& new_data) {
         Node<T>* newNode = new Node<T>(new_data);
         if (head == nullptr) {
@@ -238,14 +147,7 @@ public:
         size++;
     }
 
-    void append(const T& new_data) {
-        addLast(new_data);
-    }
-
-    void add(const T& element) {
-        addLast(element);
-    }
-
+    // Insert at index
     void add(int index, const T& element) {
         if (index < 0 || index > size) {
             throw runtime_error("Index out of range");
@@ -293,26 +195,29 @@ public:
     }
 
     T& get(int index) {
-        return getNodeAt(index)->element;
+        if (index < 0 || index >= size)
+            throw runtime_error("Index out of range");
+        if (index == size - 1)
+            return tail->element;
+
+        Node<T>* current = head;
+        for (int i = 0; i < index; i++) {
+            current = current->next;
+        }
+        return current->element;
     }
 
     const T& get(int index) const {
-        return getNodeAt(index)->element;
-    }
+        if (index < 0 || index >= size)
+            throw runtime_error("Index out of range");
+        if (index == size - 1)
+            return tail->element;
 
-    T& operator[](int index) {
-        return getNodeAt(index)->element;
-    }
-
-    const T& operator[](int index) const {
-        return getNodeAt(index)->element;
-    }
-
-    T set(int index, const T& element) {
-        Node<T>* node = getNodeAt(index);
-        T oldElement = node->element;
-        node->element = element;
-        return oldElement;
+        Node<T>* current = head;
+        for (int i = 0; i < index; i++) {
+            current = current->next;
+        }
+        return current->element;
     }
 
     T removeFirst() {
@@ -377,31 +282,6 @@ public:
         }
     }
 
-    bool remove(const T& element) {
-        Node<T>* prev = nullptr;
-        Node<T>* current = head;
-
-        while (current != nullptr) {
-            if (current->element == element) {
-                if (prev == nullptr) {
-                    removeFirst();
-                }
-                else if (current == tail) {
-                    removeLast();
-                }
-                else {
-                    prev->next = current->next;
-                    delete current;
-                    size--;
-                }
-                return true;
-            }
-            prev = current;
-            current = current->next;
-        }
-        return false;
-    }
-
     void clear() {
         while (head != nullptr) {
             Node<T>* delptr = head;
@@ -421,10 +301,6 @@ public:
         cout << "NULL" << endl;
     }
 
-    int count() const {
-        return size;
-    }
-
     bool search(const T& value) const {
         Node<T>* current = head;
         while (current != nullptr) {
@@ -436,37 +312,16 @@ public:
         return false;
     }
 
-    bool contains(const T& element) const {
-        return search(element);
-    }
-
-    int indexOf(const T& element) const {
-        Node<T>* current = head;
-        for (int i = 0; current != nullptr; i++, current = current->next) {
-            if (current->element == element) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    int lastIndexOf(const T& element) const {
-        int lastIndex = -1;
-        Node<T>* current = head;
-        for (int i = 0; current != nullptr; i++, current = current->next) {
-            if (current->element == element) {
-                lastIndex = i;
-            }
-        }
-        return lastIndex;
-    }
-
-    bool isEmpty() const {
-        return size == 0;
+    int count() const {
+        return size;
     }
 
     int getSize() const {
         return size;
+    }
+
+    bool isEmpty() const {
+        return size == 0;
     }
 
     ListIterator<T> begin() {
@@ -482,14 +337,7 @@ public:
     }
 
     ConstListIterator<T> end() const {
-        return ConstListIterator<T>(nullptr);
-    }
 
-    ConstListIterator<T> cbegin() const {
-        return ConstListIterator<T>(head);
-    }
-
-    ConstListIterator<T> cend() const {
         return ConstListIterator<T>(nullptr);
     }
 };
